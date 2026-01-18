@@ -6,7 +6,7 @@ metadata:
 spec:
   serviceSelector:
     matchLabels:
-      cilium-lb-pool: homelab-pool
+      io.cilium.gateway/owning-gateway: homelab-gateway
   loadBalancerIPs: true
   externalIPs: true
   nodeSelector:
