@@ -4,9 +4,9 @@ metadata:
   name: homelab-l2-policy
   namespace: kube-system
 spec:
-  # serviceSelector:
-  #   matchLabels:
-  #     cilium-lb-pool: blue-pool
+  serviceSelector:
+    matchLabels:
+      cilium-lb-pool: homelab-pool
   loadBalancerIPs: true
   externalIPs: true
   nodeSelector:
