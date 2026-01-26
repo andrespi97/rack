@@ -1,0 +1,14 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+namespace: flux-system
+resources:
+  - release.yaml
+  - repository.yaml
+
+configMapGenerator:
+  - name: cilium-values
+    files:
+      - values.yaml=values.yaml
+
+configurations:
+  - kustomizeconfig.yaml
