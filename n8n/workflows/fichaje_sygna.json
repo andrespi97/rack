@@ -1,0 +1,248 @@
+{
+    "name": "Fichaje Sygna",
+    "nodes": [
+        {
+            "parameters": {
+                "path": "fichar",
+                "responseMode": "lastNode",
+                "options": {}
+            },
+            "name": "Webhook",
+            "type": "n8n-nodes-base.webhook",
+            "typeVersion": 1,
+            "position": [
+                250,
+                300
+            ],
+            "webhookId": "fichaje-webhook-id"
+        },
+        {
+            "parameters": {
+                "requestMethod": "POST",
+                "url": "https://api.sygna.es/api/auth/login",
+                "jsonParameters": true,
+                "options": {
+                    "allowUnauthorizedCerts": true
+                },
+                "bodyParametersUi": {
+                    "parameter": [
+                        {
+                            "name": "identifier",
+                            "value": "TU_USUARIO"
+                        },
+                        {
+                            "name": "password",
+                            "value": "TU_CONTRASEÑA"
+                        }
+                    ]
+                },
+                "headerParametersUi": {
+                    "parameter": [
+                        {
+                            "name": "Content-Type",
+                            "value": "application/json"
+                        },
+                        {
+                            "name": "Referer",
+                            "value": "https://sygna.es/"
+                        },
+                        {
+                            "name": "Origin",
+                            "value": "https://sygna.es"
+                        },
+                        {
+                            "name": "User-Agent",
+                            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+                        }
+                    ]
+                }
+            },
+            "name": "Login Sygna",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 1,
+            "position": [
+                450,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "string": [
+                        {
+                            "value1": "={{$node[\"Webhook\"].json[\"query\"][\"action\"]}}",
+                            "value2": "in"
+                        },
+                        {
+                            "value1": "={{$node[\"Webhook\"].json[\"query\"][\"action\"]}}",
+                            "value2": "out"
+                        }
+                    ]
+                }
+            },
+            "name": "Switch Action",
+            "type": "n8n-nodes-base.switch",
+            "typeVersion": 1,
+            "position": [
+                650,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "requestMethod": "POST",
+                "url": "https://api.sygna.es/api/time-controls",
+                "jsonParameters": true,
+                "options": {},
+                "headerParametersUi": {
+                    "parameter": [
+                        {
+                            "name": "Authorization",
+                            "value": "=Bearer {{$node[\"Login Sygna\"].json[\"token\"]}}"
+                        },
+                        {
+                            "name": "x-company-id",
+                            "value": "{{$node[\"Login Sygna\"].json[\"companyId\"]}}"
+                        },
+                        {
+                            "name": "x-timezone",
+                            "value": "Europe/Madrid"
+                        },
+                        {
+                            "name": "Content-Type",
+                            "value": "application/json"
+                        }
+                    ]
+                },
+                "bodyParametersUi": {
+                    "parameter": []
+                }
+            },
+            "name": "Fichar Entrada",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 1,
+            "position": [
+                850,
+                200
+            ]
+        },
+        {
+            "parameters": {
+                "requestMethod": "GET",
+                "url": "https://api.sygna.es/api/time-controls/status/WAITING_FOR_ID",
+                "jsonParameters": true,
+                "options": {},
+                "headerParametersUi": {
+                    "parameter": [
+                        {
+                            "name": "Authorization",
+                            "value": "=Bearer {{$node[\"Login Sygna\"].json[\"token\"]}}"
+                        },
+                        {
+                            "name": "x-company-id",
+                            "value": "{{$node[\"Login Sygna\"].json[\"companyId\"]}}"
+                        }
+                    ]
+                }
+            },
+            "name": "Obtener ultimo fichaje",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 1,
+            "position": [
+                850,
+                400
+            ]
+        },
+        {
+            "parameters": {
+                "requestMethod": "PUT",
+                "url": "=https://api.sygna.es/api/time-controls/{{$node[\"Obtener ultimo fichaje\"].json[\"id\"]}}",
+                "jsonParameters": true,
+                "options": {},
+                "headerParametersUi": {
+                    "parameter": [
+                        {
+                            "name": "Authorization",
+                            "value": "=Bearer {{$node[\"Login Sygna\"].json[\"token\"]}}"
+                        },
+                        {
+                            "name": "x-company-id",
+                            "value": "{{$node[\"Login Sygna\"].json[\"companyId\"]}}"
+                        },
+                        {
+                            "name": "x-timezone",
+                            "value": "Europe/Madrid"
+                        },
+                        {
+                            "name": "Content-Type",
+                            "value": "application/json"
+                        }
+                    ]
+                },
+                "bodyParametersUi": {
+                    "parameter": []
+                }
+            },
+            "name": "Fichar Salida",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 1,
+            "position": [
+                1050,
+                400
+            ]
+        }
+    ],
+    "connections": {
+        "Webhook": {
+            "main": [
+                [
+                    {
+                        "node": "Login Sygna",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Login Sygna": {
+            "main": [
+                [
+                    {
+                        "node": "Switch Action",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Switch Action": {
+            "main": [
+                [
+                    {
+                        "node": "Fichar Entrada",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Obtener ultimo fichaje",
+                        "type": "main",
+                        "index": 1
+                    }
+                ]
+            ]
+        },
+        "Obtener ultimo fichaje": {
+            "main": [
+                [
+                    {
+                        "node": "Fichar Salida",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    }
+}

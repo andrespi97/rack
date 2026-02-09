@@ -1,0 +1,571 @@
+{
+    "name": "Gestor Fichaje Telegram Completo",
+    "nodes": [
+        {
+            "parameters": {
+                "updates": [
+                    "message",
+                    "callback_query"
+                ],
+                "additionalFields": {}
+            },
+            "name": "Telegram Trigger",
+            "type": "n8n-nodes-base.telegramTrigger",
+            "typeVersion": 1,
+            "position": [
+                200,
+                300
+            ],
+            "webhookId": "telegram-webhook-id",
+            "credentials": {
+                "telegramApi": {
+                    "id": "AÑADIR_CREDENCIAL_TELEGRAM",
+                    "name": "Mi Bot Telegram"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "triggerTimes": {
+                    "item": [
+                        {
+                            "mode": "everyMinute"
+                        }
+                    ]
+                }
+            },
+            "name": "Cron Minutero",
+            "type": "n8n-nodes-base.cron",
+            "typeVersion": 1,
+            "position": [
+                200,
+                600
+            ]
+        },
+        {
+            "parameters": {
+                "functionCode": "const fs = require('fs');\nconst path = '/home/node/.n8n/fichaje_config.json';\n\n// Configuración por defecto\nlet config = { \n  auto: false, \n  start: '09:00', \n  end: '18:00', \n  chatId: null \n};\n\ntry {\n  if (fs.existsSync(path)) {\n    config = JSON.parse(fs.readFileSync(path, 'utf8'));\n  }\n} catch (e) {}\n\n// Si viene de Telegram, actualizamos el ChatID\nif (items[0].json.message) {\n    config.chatId = items[0].json.message.chat.id;\n    fs.writeFileSync(path, JSON.stringify(config));\n} else if (items[0].json.callback_query) {\n    config.chatId = items[0].json.callback_query.message.chat.id;\n}\n\nreturn [{json: config}];"
+            },
+            "name": "Cargar Config",
+            "type": "n8n-nodes-base.function",
+            "typeVersion": 1,
+            "position": [
+                450,
+                450
+            ]
+        },
+        {
+            "parameters": {
+                "functionCode": "const trigger = $node[\"Telegram Trigger\"].json;\nconst text = trigger.message ? trigger.message.text : '';\nconst data = trigger.callback_query ? trigger.callback_query.data : '';\n\nif (text.startsWith('/start')) return [null, {json: {action: 'menu'}}];\nif (text.startsWith('/horario')) return [null, null, {json: {text, action: 'set_schedule'}}];\nif (data.startsWith('action_')) return [null, null, null, {json: {action: data}}];\nif (data.startsWith('set_auto')) return [null, null, null, null, {json: {action: data}}];\n\n// Por defecto menu\nreturn [null, {json: {action: 'menu'}}];"
+            },
+            "name": "Router Comandos",
+            "type": "n8n-nodes-base.function",
+            "typeVersion": 1,
+            "position": [
+                700,
+                300
+            ],
+            "outputConnections": {
+                "main": [
+                    [],
+                    [
+                        {
+                            "index": 0
+                        }
+                    ],
+                    [
+                        {
+                            "index": 0
+                        }
+                    ],
+                    [
+                        {
+                            "index": 0
+                        }
+                    ],
+                    [
+                        {
+                            "index": 0
+                        }
+                    ]
+                ]
+            }
+        },
+        {
+            "parameters": {
+                "functionCode": "const now = new Date();\nconst currentHour = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');\nconst config = items[0].json;\n\nif (config.auto) {\n    if (currentHour === config.start) {\n        return [{json: {forceAction: 'action_in', ...config}}];\n    }\n    if (currentHour === config.end) {\n        return [{json: {forceAction: 'action_out', ...config}}];\n    }\n}\n\nreturn [];"
+            },
+            "name": "Check Hora Auto",
+            "type": "n8n-nodes-base.function",
+            "typeVersion": 1,
+            "position": [
+                700,
+                600
+            ]
+        },
+        {
+            "parameters": {
+                "chatId": "={{$node[\"Cargar Config\"].json[\"chatId\"]}}",
+                "text": "=👋 *Panel de Control*\n\n📅 *Horario*: {{$node[\"Cargar Config\"].json[\"start\"]}} - {{$node[\"Cargar Config\"].json[\"end\"]}}\n🤖 *Auto*: {{$node[\"Cargar Config\"].json[\"auto\"] ? '✅ ON' : '❌ OFF'}}\n\n_Para cambiar horario envía:_\n`/horario 09:00 18:00`",
+                "additionalFields": {
+                    "parse_mode": "Markdown",
+                    "reply_markup": {
+                        "inline_keyboard": [
+                            [
+                                {
+                                    "text": "🟢 Fichar Entrada",
+                                    "callback_data": "action_in"
+                                },
+                                {
+                                    "text": "🔴 Fichar Salida",
+                                    "callback_data": "action_out"
+                                }
+                            ],
+                            [
+                                {
+                                    "text": "🤖 Activar Auto",
+                                    "callback_data": "set_auto_on"
+                                },
+                                {
+                                    "text": "zzz Desactivar Auto",
+                                    "callback_data": "set_auto_off"
+                                }
+                            ]
+                        ]
+                    }
+                }
+            },
+            "name": "Menu Principal",
+            "type": "n8n-nodes-base.telegram",
+            "typeVersion": 1,
+            "position": [
+                1000,
+                100
+            ],
+            "credentials": {
+                "telegramApi": {
+                    "id": "AÑADIR_CREDENCIAL_TELEGRAM",
+                    "name": "Mi Bot Telegram"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "functionCode": "const fs = require('fs');\nconst path = '/home/node/.n8n/fichaje_config.json';\nconst parts = items[0].json.text.split(' ');\nlet config = $node[\"Cargar Config\"].json;\n\nif (parts.length === 3) {\n    config.start = parts[1];\n    config.end = parts[2];\n    fs.writeFileSync(path, JSON.stringify(config));\n    return [{json: {msg: `✅ Horario actualizado: ${config.start} - ${config.end}`, chatId: config.chatId}}];\n}\n\nreturn [{json: {msg: \"❌ Formato incorrecto. Usa: /horario 09:00 18:00\", chatId: config.chatId}}];"
+            },
+            "name": "Procesar Horario",
+            "type": "n8n-nodes-base.function",
+            "typeVersion": 1,
+            "position": [
+                1000,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "chatId": "={{items[0].json.chatId}}",
+                "text": "={{items[0].json.msg}}",
+                "additionalFields": {
+                    "parse_mode": "Markdown"
+                }
+            },
+            "name": "Notificar Cambio",
+            "type": "n8n-nodes-base.telegram",
+            "typeVersion": 1,
+            "position": [
+                1200,
+                300
+            ],
+            "credentials": {
+                "telegramApi": {
+                    "id": "AÑADIR_CREDENCIAL_TELEGRAM",
+                    "name": "Mi Bot Telegram"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "functionCode": "const fs = require('fs');\nconst path = '/home/node/.n8n/fichaje_config.json';\nconst action = items[0].json.action;\nlet config = $node[\"Cargar Config\"].json;\n\nconfig.auto = (action === 'set_auto_on');\nfs.writeFileSync(path, JSON.stringify(config));\n\nreturn [{json: {msg: `✅ Modo Automático: ${config.auto ? 'ACTIVADO' : 'DESACTIVADO'}`, chatId: config.chatId}}];"
+            },
+            "name": "Procesar Config Auto",
+            "type": "n8n-nodes-base.function",
+            "typeVersion": 1,
+            "position": [
+                1000,
+                500
+            ]
+        },
+        {
+            "parameters": {
+                "requestMethod": "POST",
+                "url": "https://api.sygna.es/api/auth/login",
+                "jsonParameters": true,
+                "options": {
+                    "allowUnauthorizedCerts": true
+                },
+                "bodyParametersUi": {
+                    "parameter": [
+                        {
+                            "name": "identifier",
+                            "value": "TU_USUARIO"
+                        },
+                        {
+                            "name": "password",
+                            "value": "TU_CONTRASEÑA"
+                        }
+                    ]
+                },
+                "headerParametersUi": {
+                    "parameter": [
+                        {
+                            "name": "Content-Type",
+                            "value": "application/json"
+                        },
+                        {
+                            "name": "Referer",
+                            "value": "https://sygna.es/"
+                        },
+                        {
+                            "name": "User-Agent",
+                            "value": "Mozilla/5.0"
+                        }
+                    ]
+                }
+            },
+            "name": "Login Sygna",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 1,
+            "position": [
+                1300,
+                700
+            ]
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "string": [
+                        {
+                            "value1": "={{ $node[\"Router Comandos\"].json[\"action\"] || $node[\"Check Hora Auto\"].json[\"forceAction\"] }}",
+                            "value2": "action_in"
+                        }
+                    ]
+                }
+            },
+            "name": "Es Entrada?",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 1,
+            "position": [
+                1500,
+                700
+            ]
+        },
+        {
+            "parameters": {
+                "requestMethod": "POST",
+                "url": "https://api.sygna.es/api/time-controls",
+                "jsonParameters": true,
+                "options": {},
+                "headerParametersUi": {
+                    "parameter": [
+                        {
+                            "name": "Authorization",
+                            "value": "=Bearer {{$node[\"Login Sygna\"].json[\"token\"]}}"
+                        },
+                        {
+                            "name": "x-company-id",
+                            "value": "{{$node[\"Login Sygna\"].json[\"companyId\"]}}"
+                        },
+                        {
+                            "name": "Content-Type",
+                            "value": "application/json"
+                        }
+                    ]
+                }
+            },
+            "name": "API Fichar Entrada",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 1,
+            "position": [
+                1700,
+                600
+            ]
+        },
+        {
+            "parameters": {
+                "requestMethod": "GET",
+                "url": "https://api.sygna.es/api/time-controls/status/WAITING_FOR_ID",
+                "jsonParameters": true,
+                "options": {},
+                "headerParametersUi": {
+                    "parameter": [
+                        {
+                            "name": "Authorization",
+                            "value": "=Bearer {{$node[\"Login Sygna\"].json[\"token\"]}}"
+                        },
+                        {
+                            "name": "x-company-id",
+                            "value": "{{$node[\"Login Sygna\"].json[\"companyId\"]}}"
+                        }
+                    ]
+                }
+            },
+            "name": "Obtener ultimo fichaje",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 1,
+            "position": [
+                1700,
+                800
+            ]
+        },
+        {
+            "parameters": {
+                "requestMethod": "PUT",
+                "url": "=https://api.sygna.es/api/time-controls/{{$node[\"Obtener ultimo fichaje\"].json[\"id\"]}}",
+                "jsonParameters": true,
+                "options": {},
+                "headerParametersUi": {
+                    "parameter": [
+                        {
+                            "name": "Authorization",
+                            "value": "=Bearer {{$node[\"Login Sygna\"].json[\"token\"]}}"
+                        },
+                        {
+                            "name": "x-company-id",
+                            "value": "{{$node[\"Login Sygna\"].json[\"companyId\"]}}"
+                        },
+                        {
+                            "name": "x-timezone",
+                            "value": "Europe/Madrid"
+                        },
+                        {
+                            "name": "Content-Type",
+                            "value": "application/json"
+                        }
+                    ]
+                },
+                "bodyParametersUi": {
+                    "parameter": []
+                }
+            },
+            "name": "API Fichar Salida",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 1,
+            "position": [
+                1900,
+                800
+            ]
+        },
+        {
+            "parameters": {
+                "chatId": "={{$node[\"Cargar Config\"].json[\"chatId\"]}}",
+                "text": "✅ *Fichaje de Entrada Completado*",
+                "additionalFields": {
+                    "parse_mode": "Markdown"
+                }
+            },
+            "name": "Notify In",
+            "type": "n8n-nodes-base.telegram",
+            "typeVersion": 1,
+            "position": [
+                2100,
+                600
+            ],
+            "credentials": {
+                "telegramApi": {
+                    "id": "AÑADIR_CREDENCIAL_TELEGRAM",
+                    "name": "Mi Bot Telegram"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "chatId": "={{$node[\"Cargar Config\"].json[\"chatId\"]}}",
+                "text": "🔴 *Fichaje de Salida Completado*",
+                "additionalFields": {
+                    "parse_mode": "Markdown"
+                }
+            },
+            "name": "Notify Out",
+            "type": "n8n-nodes-base.telegram",
+            "typeVersion": 1,
+            "position": [
+                2100,
+                800
+            ],
+            "credentials": {
+                "telegramApi": {
+                    "id": "AÑADIR_CREDENCIAL_TELEGRAM",
+                    "name": "Mi Bot Telegram"
+                }
+            }
+        }
+    ],
+    "connections": {
+        "Telegram Trigger": {
+            "main": [
+                [
+                    {
+                        "node": "Cargar Config",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Cron Minutero": {
+            "main": [
+                [
+                    {
+                        "node": "Cargar Config",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Cargar Config": {
+            "main": [
+                [
+                    {
+                        "node": "Router Comandos",
+                        "type": "main",
+                        "index": 0
+                    },
+                    {
+                        "node": "Check Hora Auto",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Router Comandos": {
+            "main": [
+                [],
+                [
+                    {
+                        "node": "Menu Principal",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Procesar Horario",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Login Sygna",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Procesar Config Auto",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Procesar Horario": {
+            "main": [
+                [
+                    {
+                        "node": "Notificar Cambio",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Procesar Config Auto": {
+            "main": [
+                [
+                    {
+                        "node": "Notificar Cambio",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Check Hora Auto": {
+            "main": [
+                [
+                    {
+                        "node": "Login Sygna",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Login Sygna": {
+            "main": [
+                [
+                    {
+                        "node": "Es Entrada?",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Es Entrada?": {
+            "main": [
+                [
+                    {
+                        "node": "API Fichar Entrada",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Obtener ultimo fichaje",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "API Fichar Entrada": {
+            "main": [
+                [
+                    {
+                        "node": "Notify In",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Obtener ultimo fichaje": {
+            "main": [
+                [
+                    {
+                        "node": "API Fichar Salida",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "API Fichar Salida": {
+            "main": [
+                [
+                    {
+                        "node": "Notify Out",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    }
+}

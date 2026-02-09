@@ -1,0 +1,157 @@
+{
+    "name": "Fichaje Automatico",
+    "nodes": [
+        {
+            "parameters": {
+                "path": "fichar",
+                "responseMode": "lastNode",
+                "options": {}
+            },
+            "name": "Webhook",
+            "type": "n8n-nodes-base.webhook",
+            "typeVersion": 1,
+            "position": [
+                250,
+                300
+            ],
+            "webhookId": "fichaje-webhook-id"
+        },
+        {
+            "parameters": {
+                "requestMethod": "POST",
+                "url": "https://api.tu-app-fichaje.com/login",
+                "options": {},
+                "bodyParametersUi": {
+                    "parameter": [
+                        {
+                            "name": "username",
+                            "value": "TU_USUARIO"
+                        },
+                        {
+                            "name": "password",
+                            "value": "TU_CONTRASEÑA"
+                        }
+                    ]
+                }
+            },
+            "name": "Login",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 1,
+            "position": [
+                450,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "string": [
+                        {
+                            "value1": "={{$node[\"Webhook\"].json[\"query\"][\"action\"]}}",
+                            "value2": "in"
+                        },
+                        {
+                            "value1": "={{$node[\"Webhook\"].json[\"query\"][\"action\"]}}",
+                            "value2": "out"
+                        }
+                    ]
+                }
+            },
+            "name": "Switch Action",
+            "type": "n8n-nodes-base.switch",
+            "typeVersion": 1,
+            "position": [
+                650,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "requestMethod": "POST",
+                "url": "https://api.tu-app-fichaje.com/clock-in",
+                "jsonParameters": true,
+                "options": {},
+                "headerParametersUi": {
+                    "parameter": [
+                        {
+                            "name": "Authorization",
+                            "value": "=Bearer {{$node[\"Login\"].json[\"token\"]}}"
+                        }
+                    ]
+                }
+            },
+            "name": "Fichar Entrada",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 1,
+            "position": [
+                850,
+                200
+            ]
+        },
+        {
+            "parameters": {
+                "requestMethod": "POST",
+                "url": "https://api.tu-app-fichaje.com/clock-out",
+                "jsonParameters": true,
+                "options": {},
+                "headerParametersUi": {
+                    "parameter": [
+                        {
+                            "name": "Authorization",
+                            "value": "=Bearer {{$node[\"Login\"].json[\"token\"]}}"
+                        }
+                    ]
+                }
+            },
+            "name": "Fichar Salida",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 1,
+            "position": [
+                850,
+                400
+            ]
+        }
+    ],
+    "connections": {
+        "Webhook": {
+            "main": [
+                [
+                    {
+                        "node": "Login",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Login": {
+            "main": [
+                [
+                    {
+                        "node": "Switch Action",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Switch Action": {
+            "main": [
+                [
+                    {
+                        "node": "Fichar Entrada",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Fichar Salida",
+                        "type": "main",
+                        "index": 1
+                    }
+                ]
+            ]
+        }
+    }
+}

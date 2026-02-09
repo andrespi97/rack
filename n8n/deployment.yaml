@@ -21,6 +21,11 @@ spec:
         name: n8n
         ports:
           - containerPort: 5678
+        env:
+          - name: N8N_SECURE_COOKIE
+            value: "true"
+          - name: WEBHOOK_URL
+            value: "https://n8n.tudominio.com"
         volumeMounts:
           - mountPath: /home/node/.n8n
             name: n8n-data
