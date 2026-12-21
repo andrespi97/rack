@@ -1,0 +1,20 @@
+apiVersion: cilium.io/v2alpha1
+kind: CiliumL2AnnouncementPolicy
+metadata:
+  name: ubuntu-l2-policy
+  namespace: kube-system
+spec:
+  serviceSelector:
+    matchLabels:
+      io.cilium.gateway/owning-gateway: ubuntu-gateway
+  loadBalancerIPs: true
+  externalIPs: true
+  nodeSelector:
+    matchExpressions:
+      - key: "kubernetes.io/os"
+        operator: In
+        values:
+          - linux
+  interfaces:
+    - ^wlp2s0$
+

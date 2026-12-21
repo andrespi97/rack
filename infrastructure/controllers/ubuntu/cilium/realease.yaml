@@ -1,0 +1,35 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRelease
+metadata:
+  name: cilium
+  namespace: kube-system
+spec:
+  releaseName: cilium
+  interval: 15m
+  chart:
+    spec:
+      chart: cilium
+      version: '1.19.4'
+      sourceRef:
+        kind: HelmRepository
+        name: cilium
+        namespace: kube-system
+  valuesFrom:
+    - kind: ConfigMap
+      name: cilium-values
+  install: # Configuración para la instalación inicial del chart
+    remediation: # Estrategia de remediación en caso de fallo
+      retries: 3 # Número de reintentos si falla la instalación
+  upgrade: # Configuración para las actualizaciones del chart
+    remediation: # Estrategia de remediación en caso de fallo
+      retries: 3 # Número de reintentos si falla la actualización
+  test: # Configuración de tests de Helm
+    enable: true # Ejecuta los tests del chart después de instalar/actualizar
+  driftDetection: # Detección de cambios manuales en el cluster
+    mode: enabled # Activa la detección de drift (cambios fuera de Git)
+    ignore: # Lista de cambios a ignorar en la detección de drift
+    - paths: ["/spec/replicas"] # Ignora cambios en el número de réplicas
+      target: # Especifica qué recursos ignorar
+        kind: Deployment # Solo aplica a recursos de tipo Deployment
+  values: # Valores personalizados para el chart de Helm
+    replicaCount: 1 # Número de réplicas del pod
